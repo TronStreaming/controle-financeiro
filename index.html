@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Controle Financeiro - Versão Avançada</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { padding: 1rem; background: #f7fafc; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial; }
+    .card { box-shadow: 0 6px 18px rgba(29,41,60,0.06); }
+    .small-muted { font-size: 0.85rem; color: #6c757d; }
+    .pill { border-radius:999px; padding:0.25rem 0.6rem; background:#eef2ff; color:#3730a3; font-weight:600; }
+    @media (max-width:576px){ .hide-mobile{ display:none; } }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="d-flex align-items-center mb-3">
+    <h3 class="me-auto">📊 Controle Financeiro — Avançado</h3>
+    <div class="small-muted">Dados salvos no navegador (localStorage)</div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="card p-3">
+        <h5>1) Lançamento rápido</h5>
+        <form id="txForm">
+          <div class="mb-2">
+            <label class="form-label">Tipo</label>
+            <select id="txType" class="form-select">
+              <option value="recebimento">Recebimento (entrada)</option>
+              <option value="pagamento">Pagamento (saída)</option>
+              <option value="compra">Compra de insumos</option>
+              <option value="pix">PIX (à vista)</option>
+            </select>
+          </div>
+
+          <div class="mb-2">
+            <label class="form-label">Descrição</label>
+            <input id="txDesc" class="form-control" placeholder="Ex: Venda X / Compra farinha" />
+          </div>
+
+          <div class="row g-2">
+            <div class="col-6 mb-2">
+              <label class="form-label">Valor (R$)</label>
+              <input id="txValue" type="number" step="0.01" class="form-control" required />
+            </div>
+            <div class="col-6 mb-2">
+              <label class="form-label">Data</label>
+              <input id="txDate" type="date" class="form-control" />
+            </div>
+          </div>
+
+          <div class="mb-2" id="bankSelectWrap">
+            <label class="form-label">Banco / Conta</label>
+            <select id="txBank" class="form-select"></select>
+          </div>
+
+          <div class="mb-2 d-none" id="cardSelectWrap">
+            <label class="form-label">Cartão</label>
+            <select id="txCard" class="form-select"></select>
+          </div>
+
+          <div class="mb-2 d-none" id="installmentsWrap">
+            <label class="form-label">Parcelas</label>
+            <div class="input-group">
+              <input id="txInstallments" type="number" min="1" value="1" class="form-control" />
+              <span class="input-group-text">meses</span>
+            </div>
+            <div class="small-muted mt-1">Se for pagamento no cartão parcelado, marque aqui. Cada parcela aparecerá no relatório mensal.</div>
+          </div>
+
+          <button class="btn btn-primary mt-2" type="submit">Registrar</button>
+        </form>
+
+        <hr />
+        <h6>Configurações rápidas</h6>
+        <div class="mb-2 small-muted">Bancos configurados:</div>
+        <div id="banksList" class="mb-2"></div>
+        <div class="mb-2 small-muted">Cartões configurados:</div>
+        <div id="cardsList" class="mb-2"></div>
+        <button id="openSettings" class="btn btn-outline-secondary btn-sm">Editar contas / cartões</button>
+      </div>
+
+      <div class="card p-3 mt-3">
+        <h6>Exportar / Backup</h6>
+        <div class="d-grid gap-2">
+          <button id="exportCsv" class="btn btn-success">Exportar CSV (filtrado)</button>
+          <button id="backupBtn" class="btn btn-outline-secondary">Fazer backup (copiar JSON)</button>
+          <button id="restoreBtn" class="btn btn-outline-danger">Restaurar (colar JSON)</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card p-3 mb-3">
+        <div class="d-flex align-items-center mb-2">
+          <h5 class="me-auto">2) Painel e Relatórios</h5>
+          <div class="small-muted">Filtros</div>
+        </div>
+
+        <div class="row g-2 align-items-end">
+          <div class="col-sm-3">
+            <label class="form-label">Mês</label>
+            <input id="filterMonth" type="month" class="form-control" />
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">Tipo</label>
+            <select id="filterType" class="form-select">
+              <option value="all">Todos</option>
+              <option value="recebimento">Recebimentos</option>
+              <option value="pagamento">Pagamentos</option>
+              <option value="compra">Compras</option>
+              <option value="pix">PIX</option>
+            </select>
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">Banco</label>
+            <select id="filterBank" class="form-select"><option value="all">Todos</option></select>
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label">Cartão</label>
+            <select id="filterCard" class="form-select"><option value="all">Todos</option></select>
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <div id="summary" class="mb-2"></div>
+          <div id="transactionsWrap"></div>
+        </div>
+      </div>
+
+      <div class="card p-3">
+        <h6>Manual rápido</h6>
+        <ol>
+          <li>Preencha o formulário para registrar receitas/saídas.</li>
+          <li>Se for pagamento em cartão e parcelado, marque as parcelas — o sistema cria cada parcela com data mensal.</li>
+          <li>Use os filtros para ver o relatório do mês. As parcelas aparecem separadas no mês em que vencem.</li>
+          <li>Faça backup exportando o JSON ou CSV.</li>
+        </ol>
+        <div class="small-muted">Se quiser, posso transformar isso em um app instalável ou colocar em servidor com login.</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Modal para editar contas/cartões e restaurar -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Configurar bancos e cartões</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <h6>Bancos</h6>
+            <div id="banksEditor"></div>
+            <div class="input-group mt-2">
+              <input id="newBankName" class="form-control" placeholder="Nome do banco (Ex: C6 Bank)" />
+              <button id="addBankBtn" class="btn btn-outline-primary">Adicionar</button>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <h6>Cartões</h6>
+            <div id="cardsEditor"></div>
+            <div class="input-group mt-2">
+              <input id="newCardName" class="form-control" placeholder="Nome do cartão (Ex: Visa Itaú Azul)" />
+              <button id="addCardBtn" class="btn btn-outline-primary">Adicionar</button>
+            </div>
+          </div>
+        </div>
+
+        <hr />
+        <h6>Restaurar backup (colar JSON)</h6>
+        <textarea id="restoreJson" class="form-control" rows="4" placeholder='Cole aqui o JSON de backup'></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="saveRestoreBtn" class="btn btn-primary">Salvar / Restaurar</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Storage key
+const STORAGE_KEY = 'cf_app_v2';
+
+const defaultState = {
+  banks: ['C6 Bank','Itaú','InfinityPay'],
+  cards: ['Visa Itaú Azul','Visa Itaú Uniclass'],
+  transactions: []
+};
+
+let state = loadState();
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return JSON.parse(JSON.stringify(defaultState));
+    const parsed = JSON.parse(raw);
+    // ensure defaults exist
+    parsed.banks = parsed.banks && parsed.banks.length ? parsed.banks : defaultState.banks;
+    parsed.cards = parsed.cards && parsed.cards.length ? parsed.cards : defaultState.cards;
+    parsed.transactions = parsed.transactions || [];
+    return parsed;
+  }catch(e){
+    console.error(e); return JSON.parse(JSON.stringify(defaultState));
+  }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function fmtCurrency(v){ return Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+
+// DOM
+const txForm = document.getElementById('txForm');
+const txType = document.getElementById('txType');
+const txDesc = document.getElementById('txDesc');
+const txValue = document.getElementById('txValue');
+const txDate = document.getElementById('txDate');
+const txBank = document.getElementById('txBank');
+const txCard = document.getElementById('txCard');
+const txInstallments = document.getElementById('txInstallments');
+const bankSelectWrap = document.getElementById('bankSelectWrap');
+const cardSelectWrap = document.getElementById('cardSelectWrap');
+const installmentsWrap = document.getElementById('installmentsWrap');
+
+const banksList = document.getElementById('banksList');
+const cardsList = document.getElementById('cardsList');
+const openSettings = document.getElementById('openSettings');
+
+const filterMonth = document.getElementById('filterMonth');
+const filterType = document.getElementById('filterType');
+const filterBank = document.getElementById('filterBank');
+const filterCard = document.getElementById('filterCard');
+
+const transactionsWrap = document.getElementById('transactionsWrap');
+const summary = document.getElementById('summary');
+const exportCsv = document.getElementById('exportCsv');
+const backupBtn = document.getElementById('backupBtn');
+const restoreBtn = document.getElementById('restoreBtn');
+
+const settingsModal = new bootstrap.Modal(document.getElementById('settingsModal'));
+const banksEditor = document.getElementById('banksEditor');
+const cardsEditor = document.getElementById('cardsEditor');
+const addBankBtn = document.getElementById('addBankBtn');
+const newBankName = document.getElementById('newBankName');
+const addCardBtn = document.getElementById('addCardBtn');
+const newCardName = document.getElementById('newCardName');
+const saveRestoreBtn = document.getElementById('saveRestoreBtn');
+const restoreJson = document.getElementById('restoreJson');
+
+init();
+
+function init(){
+  populateSelectors();
+  renderAccounts();
+  renderTransactions();
+  attachListeners();
+}
+
+function populateSelectors(){
+  txBank.innerHTML = '';
+  filterBank.innerHTML = '<option value="all">Todos</option>';
+  state.banks.forEach(b=>{ txBank.insertAdjacentHTML('beforeend', `<option value="${b}">${b}</option>`); filterBank.insertAdjacentHTML('beforeend', `<option value="${b}">${b}</option>`); });
+
+  txCard.innerHTML = '';
+  filterCard.innerHTML = '<option value="all">Todos</option>';
+  state.cards.forEach(c=>{ txCard.insertAdjacentHTML('beforeend', `<option value="${c}">${c}</option>`); filterCard.insertAdjacentHTML('beforeend', `<option value="${c}">${c}</option>`); });
+}
+
+function renderAccounts(){
+  banksList.innerHTML = state.banks.map(b=>`<div class="d-inline-block me-2 mb-1"><span class="pill">${b}</span></div>`).join('');
+  cardsList.innerHTML = state.cards.map(c=>`<div class="d-inline-block me-2 mb-1"><span class="pill" style="background:#ffeedd;color:#a04b00">${c}</span></div>`).join('');
+}
+
+function renderTransactions(){
+  const rows = getFilteredTransactions();
+  const totals = calcSummary(rows);
+  summary.innerHTML = `<div class="d-flex gap-3 flex-wrap"><div><strong>Total Entradas:</strong> ${fmtCurrency(totals.in)}</div><div><strong>Total Saídas:</strong> ${fmtCurrency(totals.out)}</div><div><strong>Saldo:</strong> ${fmtCurrency(totals.in - totals.out)}</div></div>`;
+
+  if(rows.length===0){ transactionsWrap.innerHTML = '<div class="small-muted mt-2">Sem transações para o filtro.</div>'; return; }
+  let html = `<div class="table-responsive mt-3"><table class="table table-sm"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Banco/Cartão</th><th>Parcela</th><th class="text-end">Valor</th><th></th></tr></thead><tbody>`;
+  rows.sort((a,b)=> new Date(a.date) - new Date(b.date));
+  rows.forEach(r=>{
+    const bankCard = r.card ? r.card : (r.bank||'');
+    const inst = r.totalInstallments && r.totalInstallments>1 ? `${r.installmentNumber}/${r.totalInstallments}` : '-';
+    html += `<tr><td>${r.date}</td><td>${r.type}</td><td>${r.desc}</td><td>${bankCard}</td><td>${inst}</td><td class="text-end">${fmtCurrency(r.value)}</td><td class="text-end"><button class="btn btn-sm btn-outline-danger" data-id="${r.id}">Apagar</button></td></tr>`;
+  });
+  html += '</tbody></table></div>';
+  transactionsWrap.innerHTML = html;
+  transactionsWrap.querySelectorAll('button[data-id]').forEach(b=> b.addEventListener('click', (ev)=>{ const id = ev.target.getAttribute('data-id'); if(confirm('Apagar transação?')){ state.transactions = state.transactions.filter(t=> t.id !== id); saveState(); renderTransactions(); } }));
+}
+
+function getFilteredTransactions(){
+  const month = filterMonth.value;
+  const type = filterType.value;
+  const bank = filterBank.value;
+  const card = filterCard.value;
+  return state.transactions.filter(t=>{
+    if(type !== 'all' && t.type !== type) return false;
+    if(bank !== 'all' && t.bank !== bank) return false;
+    if(card !== 'all' && t.card !== card) return false;
+    if(month){ const ym = t.date.slice(0,7); if(ym !== month) return false; }
+    return true;
+  });
+}
+
+function calcSummary(rows){
+  let ins=0, outs=0;
+  rows.forEach(r=>{ if(r.type === 'recebimento') ins += Number(r.value); else outs += Number(r.value); });
+  return {in:ins,out:outs};
+}
+
+function attachListeners(){
+  txType.addEventListener('change', ()=>{
+    const v = txType.value;
+    if(v === 'recebimento' || v === 'compra' || v === 'pix'){
+      bankSelectWrap.classList.remove('d-none');
+      cardSelectWrap.classList.add('d-none');
+      installmentsWrap.classList.add('d-none');
+    } else if(v === 'pagamento'){
+      bankSelectWrap.classList.remove('d-none');
+      cardSelectWrap.classList.remove('d-none');
+      installmentsWrap.classList.remove('d-none');
+    }
+  });
+
+  txForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    const type = txType.value;
+    const desc = txDesc.value || (type==='recebimento'?'Recebimento':'Pagamento');
+    const val = Number(txValue.value) || 0;
+    const date = txDate.value || new Date().toISOString().slice(0,10);
+    const bank = txBank.value || null;
+    const card = txCard.value || null;
+    const installments = Number(txInstallments.value) || 1;
+
+    if(type === 'pagamento' && card && installments>1){
+      const masterId = uid();
+      for(let i=1;i<=installments;i++){
+        const d = addMonths(date, i-1);
+        state.transactions.push({ id: uid(), masterId, type, desc: desc + ' (parcela)', value: Math.round((val/installments)*100)/100, date: d, bank:null, card, installmentNumber:i, totalInstallments:installments });
+      }
+    } else {
+      state.transactions.push({ id: uid(), type, desc, value: Math.round(val*100)/100, date, bank: bank || null, card: card || null });
+    }
+    saveState();
+    renderTransactions();
+    txForm.reset();
+  });
+
+  filterMonth.addEventListener('change', renderTransactions);
+  filterType.addEventListener('change', renderTransactions);
+  filterBank.addEventListener('change', renderTransactions);
+  filterCard.addEventListener('change', renderTransactions);
+
+  openSettings.addEventListener('click', ()=>{ populateSettingsModal(); settingsModal.show(); });
+
+  addBankBtn.addEventListener('click', ()=>{ const name = newBankName.value.trim(); if(!name) return; state.banks.push(name); saveState(); populateSelectors(); renderAccounts(); populateSettingsModal(); newBankName.value=''; });
+  addCardBtn.addEventListener('click', ()=>{ const name = newCardName.value.trim(); if(!name) return; state.cards.push(name); saveState(); populateSelectors(); renderAccounts(); populateSettingsModal(); newCardName.value=''; });
+
+  saveRestoreBtn.addEventListener('click', ()=>{
+    const raw = restoreJson.value.trim(); if(!raw){ settingsModal.hide(); return; }
+    try{
+      const parsed = JSON.parse(raw);
+      if(!parsed.banks || !parsed.cards || !parsed.transactions) throw new Error('JSON inválido');
+      state = parsed; saveState(); populateSelectors(); renderAccounts(); renderTransactions(); settingsModal.hide(); alert('Restaurado com sucesso');
+    }catch(e){ alert('Erro ao restaurar: ' + e.message); }
+  });
+
+  backupBtn.addEventListener('click', ()=>{ const data = JSON.stringify(state,null,2); copyToClipboard(data); alert('Backup JSON copiado para área de transferência'); });
+  restoreBtn.addEventListener('click', ()=>{ settingsModal.show(); });
+
+  exportCsv.addEventListener('click', ()=>{
+    const rows = getFilteredTransactions();
+    if(rows.length===0) return alert('Sem dados para exportar');
+    const header = ['Data','Tipo','Descrição','Banco','Cartão','Parcela','TotalParcelas','Valor'];
+    const lines = [header.join(',')];
+    rows.forEach(r=>{
+      const line = [r.date, r.type, '"'+(r.desc||'')+'"', r.bank||'', r.card||'', r.installmentNumber||'', r.totalInstallments||'', r.value];
+      lines.push(line.join(','));
+    });
+    const csv = lines.join('\\n');
+    downloadFile(csv, `controle_${filterMonth.value||'todos'}.csv`, 'text/csv');
+  });
+}
+
+function addMonths(dateStr, months){
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDate();
+  d.setMonth(d.getMonth() + months);
+  if(d.getDate() !== day){ d.setDate(0); }
+  return d.toISOString().slice(0,10);
+}
+
+function populateSettingsModal(){
+  banksEditor.innerHTML = '';
+  state.banks.forEach((b,idx)=>{
+    banksEditor.insertAdjacentHTML('beforeend', `<div class="d-flex align-items-center mb-2"><input value="${b}" class="form-control form-control-sm me-2" data-idx="${idx}" /><button class="btn btn-sm btn-danger" data-action="del-bank" data-idx="${idx}">Excluir</button></div>`);
+  });
+  cardsEditor.innerHTML = '';
+  state.cards.forEach((c,idx)=>{ cardsEditor.insertAdjacentHTML('beforeend', `<div class="d-flex align-items-center mb-2"><input value="${c}" class="form-control form-control-sm me-2" data-idx-card="${idx}" /><button class="btn btn-sm btn-danger" data-action="del-card" data-idx="${idx}">Excluir</button></div>`); });
+
+  banksEditor.querySelectorAll('button[data-action="del-bank"]').forEach(b=> b.addEventListener('click', (ev)=>{ const i = Number(ev.target.getAttribute('data-idx')); if(confirm('Excluir banco? Isso não remove transações existentes, apenas a conta.')){ state.banks.splice(i,1); saveState(); populateSelectors(); renderAccounts(); populateSettingsModal(); }}));
+  cardsEditor.querySelectorAll('button[data-action="del-card"]').forEach(b=> b.addEventListener('click', (ev)=>{ const i = Number(ev.target.getAttribute('data-idx')); if(confirm('Excluir cartão?')){ state.cards.splice(i,1); saveState(); populateSelectors(); renderAccounts(); populateSettingsModal(); }}));
+
+  banksEditor.querySelectorAll('input[data-idx]').forEach(inp=> inp.addEventListener('blur', (ev)=>{ const i = Number(ev.target.getAttribute('data-idx')); state.banks[i] = ev.target.value.trim() || state.banks[i]; saveState(); populateSelectors(); renderAccounts(); }));
+  cardsEditor.querySelectorAll('input[data-idx-card]').forEach(inp=> inp.addEventListener('blur', (ev)=>{ const i = Number(ev.target.getAttribute('data-idx-card')); state.cards[i] = ev.target.value.trim() || state.cards[i]; saveState(); populateSelectors(); renderAccounts(); }));
+}
+
+function copyToClipboard(text){ navigator.clipboard?.writeText(text).catch(()=>{}); }
+function downloadFile(content, filename, type){ const blob = new Blob([content], {type}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+
+init();
+</script>
+</body>
+</html>
